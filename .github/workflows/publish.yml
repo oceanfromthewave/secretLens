@@ -1,0 +1,27 @@
+name: Publish
+
+# 직접 눌러서만 실행한다. (GitHub 저장소 Actions 탭 → Publish → Run workflow)
+# 토큰을 저장하지 않고, Marketplace의 Trusted Publishing 정책(OIDC)으로 인증한다.
+# 정책의 Workflow 이름은 이 파일 이름(publish.yml)과 같아야 한다.
+on:
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm package
+      # 시험을 통과한 바로 그 .vsix를 올린다. (다시 빌드하지 않는다)
+      - run: pnpm exec vsce publish --oidc --packagePath secret-lens-*.vsix
