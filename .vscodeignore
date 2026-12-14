@@ -1,0 +1,5 @@
+# 설치 파일(.vsix)에는 번들 결과만 넣는다. package.json은 vsce가 항상 포함한다.
+**
+!dist/extension.js
+!README.md
+!LICENSE
