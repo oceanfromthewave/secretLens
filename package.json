@@ -15,6 +15,12 @@
   "activationEvents": [
     "onStartupFinished"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "신뢰하지 않는 폴더에서는 파일 내용 검사만 하고, 환경변수 파일의 Git 상태 확인은 하지 않습니다."
+    }
+  },
   "contributes": {
     "commands": [
       {
