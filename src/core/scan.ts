@@ -1,14 +1,28 @@
 import { RULES } from './rules';
 import type { SecretFinding } from './types';
 
+/** 줄 어디에든 이 글자가 있으면 그 줄은 검사하지 않는다. (주석으로 적으면 된다: // secretlens-ignore) */
+const IGNORE_MARKER = 'secretlens-ignore';
+
+export interface ScanOptions {
+  /** 끌 규칙의 id 목록 */
+  disabledRules?: readonly string[];
+}
+
 /** 텍스트를 줄별로 검사해서 비밀값으로 보이는 곳을 모두 돌려준다. 찾은 값 자체는 돌려주지 않는다. */
-export function findSecrets(text: string): SecretFinding[] {
+export function findSecrets(
+  text: string,
+  { disabledRules = [] }: ScanOptions = {},
+): SecretFinding[] {
   const findings: SecretFinding[] = [];
+  const rules = RULES.filter((rule) => !disabledRules.includes(rule.id));
 
   text.split(/\r?\n/).forEach((lineText, line) => {
+    if (lineText.toLowerCase().includes(IGNORE_MARKER)) return;
+
     const lineFindings: SecretFinding[] = [];
 
-    for (const rule of RULES) {
+    for (const rule of rules) {
       for (const match of lineText.matchAll(rule.pattern)) {
         lineFindings.push({
           ruleId: rule.id,

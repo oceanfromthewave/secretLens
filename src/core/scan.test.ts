@@ -141,6 +141,31 @@ describe('findSecrets: 겹치는 결과', () => {
   });
 });
 
+describe('findSecrets: 무시와 끄기', () => {
+  it('secretlens-ignore 주석이 있는 줄은 검사하지 않는다', () => {
+    expect(findSecrets(`k = "${FAKE.aws}"; // secretlens-ignore`)).toEqual([]);
+    expect(findSecrets(`k = "${FAKE.aws}"; # SecretLens-Ignore`)).toEqual([]);
+  });
+
+  it('무시 주석은 그 줄에만 적용된다', () => {
+    const findings = findSecrets(`a = "${FAKE.aws}" // secretlens-ignore\nb = "${FAKE.aws}"`);
+
+    expect(findings.map((f) => f.line)).toEqual([1]);
+  });
+
+  it('disabledRules에 적은 규칙만 건너뛴다', () => {
+    const text = `a = "${FAKE.aws}"\nCookie: ${FAKE.jwt}`;
+
+    const findings = findSecrets(text, { disabledRules: ['jwt'] });
+
+    expect(findings.map((f) => f.ruleId)).toEqual(['aws-access-key']);
+  });
+
+  it('모르는 규칙 id를 적어도 오류 없이 모두 검사한다', () => {
+    expect(findSecrets(`a = "${FAKE.aws}"`, { disabledRules: ['nope'] })).toHaveLength(1);
+  });
+});
+
 describe('findSecrets: 값을 새기지 않는다', () => {
   it('결과 어디에도 찾은 값이 들어 있지 않다', () => {
     const json = JSON.stringify(findSecrets(`k = ${FAKE.aws}\nDB_PASSWORD=hunter2hunter2`));
