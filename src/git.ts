@@ -16,7 +16,9 @@ const GIT_TIMEOUT_MS = 5000;
 function runGit(gitCommand: string, args: string[], cwd: string): Promise<number | null> {
   return new Promise((resolve) => {
     // execFile은 셸을 거치지 않고 인자를 그대로 넘긴다. 파일 이름에 특수문자가 있어도 명령으로 해석되지 않는다.
-    execFile(gitCommand, args, { cwd, timeout: GIT_TIMEOUT_MS, windowsHide: true }, (error) => {
+    // -c core.fsmonitor=false: 저장소 설정에 적힌 fsmonitor 프로그램을 git이 실행하지 못하게 한다. (받은 저장소의 설정이 내 컴퓨터에서 돌아가는 것을 막는다)
+    const gitArgs = ['-c', 'core.fsmonitor=false', ...args];
+    execFile(gitCommand, gitArgs, { cwd, timeout: GIT_TIMEOUT_MS, windowsHide: true }, (error) => {
       if (!error) resolve(0);
       else if (typeof error.code === 'number') resolve(error.code);
       else resolve(null);

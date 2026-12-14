@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -96,5 +96,18 @@ describe('getEnvFileGitStatus', () => {
     const file = write('--force.env');
 
     expect(await getEnvFileGitStatus(file)).toBe('unignored');
+  });
+
+  it('저장소 설정의 fsmonitor 프로그램을 실행하지 않는다', async () => {
+    git('init');
+    const file = write('.env.production');
+    git('add', '.env.production');
+    const marker = join(dir, 'hook-ran').replaceAll('\\', '/');
+    const hook = write('hook.sh', `#!/bin/sh\ntouch "${marker}"\n`);
+    git('config', 'core.fsmonitor', hook.replaceAll('\\', '/'));
+    rmSync(marker, { force: true });
+
+    expect(await getEnvFileGitStatus(file)).toBe('tracked');
+    expect(existsSync(marker)).toBe(false);
   });
 });
