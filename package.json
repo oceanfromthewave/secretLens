@@ -22,12 +22,6 @@
     }
   },
   "contributes": {
-    "commands": [
-      {
-        "command": "secretLens.hello",
-        "title": "SecretLens: Hello"
-      }
-    ],
     "configuration": {
       "title": "SecretLens",
       "properties": {
@@ -49,15 +43,26 @@
     "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:integration": "node scripts/integration.mjs"
+    "test:integration": "node scripts/integration.mjs",
+    "package": "node esbuild.js --production && vsce package --no-dependencies --allow-missing-repository"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@types/vscode": "1.100.0",
     "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "0.28.2",
     "prettier": "3.10.2",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
-  }
+  },
+  "packageManager": "pnpm@12.29.0",
+  "keywords": [
+    "secrets",
+    "security",
+    "api-key",
+    "env",
+    "gitignore",
+    "credentials"
+  ]
 }
