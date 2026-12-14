@@ -1,11 +1,14 @@
 // 마켓플레이스용 아이콘(images/icon.png, 256x256)을 그린다. 외부 패키지 없이 PNG를 직접 만든다.
-//   node scripts/make-icon.mjs
+//   node scripts/make-icon.mjs        확장 아이콘 images/icon.png (256x256)
+//   node scripts/make-icon.mjs 128    게시자 로고 images/logo-128.png (게시자 등록 화면에 올리는 128x128)
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const SIZE = 256;
+const BASE = 256; // 도형 좌표는 256 기준으로 적고, 다른 크기는 비율로 맞춘다.
+const SIZE = Number(process.argv[2] ?? BASE);
+const SCALE = BASE / SIZE;
 const SS = 4; // 가장자리를 부드럽게 하려고 4배로 그린 뒤 평균을 낸다.
 
 const BG = [0x1b, 0x26, 0x3b];
@@ -14,8 +17,8 @@ const KEY = [0xff, 0xb4, 0x2b];
 
 // 거리 기반 도형. 점이 안에 있으면 true.
 const roundedSquare = (x, y, r) => {
-  const c = SIZE / 2;
-  const half = SIZE / 2 - 4;
+  const c = BASE / 2;
+  const half = BASE / 2 - 4;
   const dx = Math.max(Math.abs(x - c) - (half - r), 0);
   const dy = Math.max(Math.abs(y - c) - (half - r), 0);
   return dx * dx + dy * dy <= r * r;
@@ -47,7 +50,7 @@ for (let py = 0; py < SIZE; py++) {
     let r = 0, g = 0, b = 0, a = 0;
     for (let sy = 0; sy < SS; sy++) {
       for (let sx = 0; sx < SS; sx++) {
-        const c = colorAt(px + (sx + 0.5) / SS, py + (sy + 0.5) / SS);
+        const c = colorAt((px + (sx + 0.5) / SS) * SCALE, (py + (sy + 0.5) / SS) * SCALE);
         if (c) { r += c[0]; g += c[1]; b += c[2]; a++; }
       }
     }
@@ -79,7 +82,7 @@ const png = Buffer.concat([
   chunk('IEND', Buffer.alloc(0)),
 ]);
 
-const out = join(root, 'images/icon.png');
+const out = join(root, SIZE === BASE ? 'images/icon.png' : `images/logo-${SIZE}.png`);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, png);
 console.log(`${out} (${png.length} bytes)`);
