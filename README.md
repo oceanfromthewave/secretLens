@@ -10,6 +10,15 @@ AI로 코드를 만들고 바로 배포할 때 흔히 생기는 실수를 겨냥
 
 모든 검사는 내 컴퓨터 안에서만 이루어지고, 파일 내용을 외부로 보내지 않습니다. 감지한 값은 경고 메시지나 로그에도 남기지 않습니다.
 
+## 설치
+
+- [Visual Studio Marketplace에서 설치](https://marketplace.visualstudio.com/items?itemName=secretlens.secret-lens)
+- 또는 VS Code 확장 탭에서 `SecretLens`를 검색하거나, 명령 팔레트(`Ctrl+P`)에 아래를 입력합니다.
+
+```
+ext install secretlens.secret-lens
+```
+
 ## 무엇을 찾나
 
 | 종류                             | 예                                                                                                     | 표시 |
