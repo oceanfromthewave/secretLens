@@ -1,0 +1,128 @@
+// 진짜 VS Code 안에서 실행되는 통합 시험. scripts/integration.mjs가 VS Code를 띄워 이 파일의 run()을 부른다.
+import * as assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import * as path from 'node:path';
+import * as vscode from 'vscode';
+
+const fixture = process.env.SECRETLENS_FIXTURE ?? '';
+
+function git(...args: string[]): void {
+  execFileSync('git', args, { cwd: fixture, stdio: 'ignore' });
+}
+
+function codes(uri: vscode.Uri): string[] {
+  return vscode.languages.getDiagnostics(uri).map((d) => String(d.code));
+}
+
+/** 조건이 맞을 때까지 기다린다. 확장이 비동기로 표시하므로 바로 읽으면 아직 없을 수 있다. */
+async function waitFor(what: string, check: () => boolean, timeoutMs = 10000): Promise<void> {
+  const start = Date.now();
+  while (!check()) {
+    if (Date.now() - start > timeoutMs) throw new Error(`시간 초과: ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
+/** 문서 끝에 한 줄을 붙이고 저장한다. (저장 이벤트로 Git 상태를 다시 확인하게 한다) */
+async function editAndSave(doc: vscode.TextDocument): Promise<void> {
+  const edit = new vscode.WorkspaceEdit();
+  edit.insert(doc.uri, new vscode.Position(doc.lineCount, 0), 'B=2\n');
+  await vscode.workspace.applyEdit(edit);
+  assert.ok(await doc.save(), '저장에 실패했다');
+}
+
+const steps: [string, () => Promise<void>][] = [
+  [
+    '확장이 켜진다',
+    async () => {
+      const extension = vscode.extensions.getExtension('local.secret-lens');
+      assert.ok(extension, '확장을 찾지 못했다');
+      await extension.activate();
+      assert.equal(extension.isActive, true);
+    },
+  ],
+  [
+    '.gitignore에 없는 .env.production을 열면 warning이 뜬다',
+    async () => {
+      const doc = await vscode.workspace.openTextDocument(path.join(fixture, '.env.production'));
+      await waitFor('env-file-unignored', () => codes(doc.uri).includes('env-file-unignored'));
+
+      const diagnostic = vscode.languages
+        .getDiagnostics(doc.uri)
+        .find((d) => d.code === 'env-file-unignored')!;
+      assert.equal(diagnostic.severity, vscode.DiagnosticSeverity.Warning);
+      assert.equal(diagnostic.source, 'SecretLens');
+      assert.equal(diagnostic.range.start.line, 0);
+    },
+  ],
+  [
+    'git add 하고 저장하면 error로 바뀐다',
+    async () => {
+      const doc = await vscode.workspace.openTextDocument(path.join(fixture, '.env.production'));
+      git('add', '.env.production');
+      await editAndSave(doc);
+
+      await waitFor('env-file-tracked', () => codes(doc.uri).includes('env-file-tracked'));
+      const diagnostic = vscode.languages
+        .getDiagnostics(doc.uri)
+        .find((d) => d.code === 'env-file-tracked')!;
+      assert.equal(diagnostic.severity, vscode.DiagnosticSeverity.Error);
+      assert.ok(!codes(doc.uri).includes('env-file-unignored'), '이전 경고가 남아 있다');
+    },
+  ],
+  [
+    '추적을 끊고 .gitignore에 추가한 뒤 저장하면 경고가 사라진다',
+    async () => {
+      const doc = await vscode.workspace.openTextDocument(path.join(fixture, '.env.production'));
+      // 3단계에서 스테이징한 뒤 내용을 고쳤기 때문에, 안전 장치를 넘기려면 -f가 필요하다.
+      git('rm', '--cached', '-f', '.env.production');
+      writeFileSync(path.join(fixture, '.gitignore'), '.env.*\n');
+      await editAndSave(doc);
+
+      await waitFor(
+        '환경변수 파일 경고 제거',
+        () => !codes(doc.uri).some((code) => code.startsWith('env-file-')),
+      );
+    },
+  ],
+  [
+    '.env.example은 경고하지 않는다',
+    async () => {
+      const doc = await vscode.workspace.openTextDocument(path.join(fixture, '.env.example'));
+      await new Promise((resolve) => setTimeout(resolve, 1500)); // 경고가 뜰 시간을 준다
+      assert.deepEqual(
+        codes(doc.uri).filter((code) => code.startsWith('env-file-')),
+        [],
+      );
+    },
+  ],
+  [
+    '저장하지 않은 새 파일의 키에는 error가 뜨고, 지우면 사라진다',
+    async () => {
+      // 소스에 키 모양이 그대로 남지 않게 조각을 이어 붙인다. 실제 키가 아니다.
+      const fakeKey = ['AKI', 'A', 'ABCDEFGHIJKLMNOP'].join('');
+      const doc = await vscode.workspace.openTextDocument({ content: `key = "${fakeKey}"\n` });
+      await waitFor('aws-access-key', () => codes(doc.uri).includes('aws-access-key'));
+
+      const diagnostic = vscode.languages
+        .getDiagnostics(doc.uri)
+        .find((d) => d.code === 'aws-access-key')!;
+      assert.equal(diagnostic.severity, vscode.DiagnosticSeverity.Error);
+      assert.ok(!diagnostic.message.includes(fakeKey), '경고 메시지에 키가 들어 있다');
+
+      const edit = new vscode.WorkspaceEdit();
+      edit.replace(doc.uri, new vscode.Range(0, 0, 0, doc.lineAt(0).text.length), 'key = ""');
+      await vscode.workspace.applyEdit(edit);
+      await waitFor('키 경고 제거', () => !codes(doc.uri).includes('aws-access-key'));
+    },
+  ],
+];
+
+export async function run(): Promise<void> {
+  assert.ok(fixture, 'SECRETLENS_FIXTURE 환경변수가 없다');
+  for (const [name, step] of steps) {
+    await step();
+    console.log(`  통과: ${name}`);
+  }
+}

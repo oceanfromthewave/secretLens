@@ -13,3 +13,6 @@ record.md
 .env
 .env.*
 !.env.example
+
+# 통합 시험이 내려받는 VS Code
+.vscode-test/
