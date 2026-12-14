@@ -27,7 +27,20 @@
         "command": "secretLens.hello",
         "title": "SecretLens: Hello"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "SecretLens",
+      "properties": {
+        "secretLens.disabledRules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "검사하지 않을 규칙의 ID 목록입니다. 밑줄에 마우스를 올리면 보이는 코드(예: `jwt`, `hardcoded-fallback`)를 적으세요. 한 줄만 건너뛰려면 그 줄에 `secretlens-ignore` 주석을 적으면 됩니다."
+        }
+      }
+    }
   },
   "scripts": {
     "build": "node esbuild.js",

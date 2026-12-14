@@ -117,6 +117,52 @@ const steps: [string, () => Promise<void>][] = [
       await waitFor('키 경고 제거', () => !codes(doc.uri).includes('aws-access-key'));
     },
   ],
+  [
+    '.gitignore로 막힌 .env는 내용 경고를 하지 않고, 막지 않으면 다시 한다',
+    async () => {
+      const envPath = path.join(fixture, '.env');
+      writeFileSync(envPath, 'DB_PASSWORD=hunter2hunter2\n');
+      const doc = await vscode.workspace.openTextDocument(envPath);
+      // .gitignore에 .env.* 만 있어서 .env는 막혀 있지 않다. 내용 경고가 떠야 한다.
+      await waitFor('hardcoded-credential', () => codes(doc.uri).includes('hardcoded-credential'));
+
+      writeFileSync(path.join(fixture, '.gitignore'), '.env.*\n.env\n');
+      await editAndSave(doc);
+      await waitFor('내용 경고 제거', () => !codes(doc.uri).includes('hardcoded-credential'));
+
+      writeFileSync(path.join(fixture, '.gitignore'), '.env.*\n');
+      await editAndSave(doc);
+      await waitFor('내용 경고 복귀', () => codes(doc.uri).includes('hardcoded-credential'));
+    },
+  ],
+  [
+    'secretlens-ignore 주석이 있는 줄은 경고하지 않는다',
+    async () => {
+      const fakeKey = ['AKI', 'A', 'ABCDEFGHIJKLMNOP'].join('');
+      const doc = await vscode.workspace.openTextDocument({
+        content: `a = "${fakeKey}" // secretlens-ignore\nb = "${fakeKey}"\n`,
+      });
+      await waitFor('둘째 줄 경고', () => codes(doc.uri).includes('aws-access-key'));
+
+      const lines = vscode.languages.getDiagnostics(doc.uri).map((d) => d.range.start.line);
+      assert.deepEqual(lines, [1]);
+    },
+  ],
+  [
+    'disabledRules 설정으로 규칙을 끄면 경고가 사라지고, 되돌리면 돌아온다',
+    async () => {
+      const fakeKey = ['AKI', 'A', 'ABCDEFGHIJKLMNOP'].join('');
+      const doc = await vscode.workspace.openTextDocument({ content: `key = "${fakeKey}"\n` });
+      await waitFor('aws-access-key', () => codes(doc.uri).includes('aws-access-key'));
+
+      const config = vscode.workspace.getConfiguration('secretLens');
+      await config.update('disabledRules', ['aws-access-key'], vscode.ConfigurationTarget.Global);
+      await waitFor('규칙 꺼짐', () => !codes(doc.uri).includes('aws-access-key'));
+
+      await config.update('disabledRules', [], vscode.ConfigurationTarget.Global);
+      await waitFor('규칙 복귀', () => codes(doc.uri).includes('aws-access-key'));
+    },
+  ],
 ];
 
 export async function run(): Promise<void> {

@@ -28,16 +28,23 @@ function isScannable(document: vscode.TextDocument): boolean
     return document.uri.scheme === 'file' || document.uri.scheme === 'untitled';
 }
 
-/** 문서를 검사해서 결과를 반영한다. 이전 표시는 항상 새 결과로 바뀌므로, 비밀값이 사라지면 밑줄도 사라진다. */
+/**
+ * 문서를 검사해서 결과를 반영한다. 이전 표시는 항상 새 결과로 바뀌므로, 비밀값이 사라지면 밑줄도 사라진다.
+ * skip이 true이면 검사하지 않고 표시를 지운다. (.gitignore로 막힌 .env 파일처럼 비밀값이 있어야 정상인 문서)
+ */
 export function updateDiagnostics(
     document: vscode.TextDocument,
     collection: vscode.DiagnosticCollection,
+    skip = false,
 ): void
 {
-    if (!isScannable(document))
+    if (skip || !isScannable(document))
     {
         collection.delete(document.uri);
         return;
     }
-    collection.set(document.uri, findSecrets(document.getText()).map(toDiagnostic));
+    const disabledRules = vscode.workspace
+        .getConfiguration('secretLens')
+        .get<string[]>('disabledRules', []);
+    collection.set(document.uri, findSecrets(document.getText(), { disabledRules }).map(toDiagnostic));
 }

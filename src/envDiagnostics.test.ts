@@ -116,6 +116,26 @@ describe('updateEnvFileDiagnostics', () => {
     expect(collection.map.has(file)).toBe(false);
   });
 
+  it('확인한 Git 상태를 돌려준다', async () => {
+    writeFileSync(join(dir, '.gitignore'), '.env.*\n');
+    const ignored = write('.env.production');
+    const doc = fakeDocument(ignored);
+
+    expect(await updateEnvFileDiagnostics(doc as never, fakeCollection() as never)).toBe('ignored');
+    expect(
+      await updateEnvFileDiagnostics(
+        fakeDocument(write('README.md')) as never,
+        fakeCollection() as never,
+      ),
+    ).toBeNull();
+    expect(
+      await updateEnvFileDiagnostics(
+        fakeDocument(ignored, { isClosed: true }) as never,
+        fakeCollection() as never,
+      ),
+    ).toBeNull();
+  });
+
   it('환경변수 파일이 아니면 git을 확인하지 않고 경고도 없다', async () => {
     const file = write('README.md');
     const collection = fakeCollection();
