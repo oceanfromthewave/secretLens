@@ -28,6 +28,7 @@ AI로 코드를 만들고 바로 배포할 때 흔히 생기는 실수를 겨냥
 
 - **빠른 수정:** 밑줄 위에서 전구(`Ctrl+.`)를 눌러 "이 줄 무시"나 "이 규칙 끄기"를 고릅니다.
 - **한 줄만 건너뛰기:** 그 줄에 `secretlens-ignore`를, 다음 줄을 건너뛰려면 그 위에 `secretlens-ignore-next-line`을 주석으로 적습니다. (`// secretlens-ignore-next-line`, `# secretlens-ignore-next-line`)
+- **파일 제외:** 설정 `secretLens.excludeFiles`에 glob을 적습니다. 기본으로 `node_modules`, `*.min.js`, 잠금 파일은 빠져 있습니다. 테스트 파일도 빼려면 `**/*.test.*`를 추가하세요.
 - **규칙 끄기:** 설정 `secretLens.disabledRules`에 규칙 ID를 적습니다. 밑줄에 마우스를 올리면 보이는 코드가 규칙 ID입니다. 예: `["jwt", "hardcoded-fallback"]`
 
 ## 알아 둘 점

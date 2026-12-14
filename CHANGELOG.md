@@ -2,6 +2,7 @@
 
 ## 0.0.1
 
+- 설정 `secretLens.excludeFiles`로 파일 제외
 - 빠른 수정(이 줄 무시, 이 규칙 끄기)과 `secretlens-ignore-next-line`
 - GitLab, npm, Hugging Face, SendGrid, 텔레그램 키와 주소 속 비밀번호, `token` 값 감지
 - 터미널에서 git을 쓰거나 `.gitignore`를 고치면 저장하지 않아도 경고 갱신
