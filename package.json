@@ -27,12 +27,15 @@
     "build": "node esbuild.js",
     "watch": "node esbuild.js --watch",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@types/vscode": "1.100.0",
     "esbuild": "0.28.2",
+    "prettier": "3.10.2",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   }
