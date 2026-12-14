@@ -174,6 +174,26 @@ describe('findSecrets: 따옴표로 감싼 값', () => {
   });
 });
 
+describe('findSecrets: 이름표 같은 값 구분', () => {
+  it.each([
+    'password = "mysecretkey"',
+    'const secret = "mysecretvalue"',
+    'secret = "secretvalue"',
+    'api_key = "mykeyvalue123"',
+  ])('구분자 없는 값은 비밀번호로 본다: %s', (line) => {
+    expect(findSecrets(line, { isCode: true }).map((f) => f.ruleId)).toEqual([
+      'hardcoded-credential',
+    ]);
+  });
+
+  it.each(['TOKEN_KEY = "auth_token"', 'KEY_NAME = "x-api-key"', 'secretName = "my-secret-name"'])(
+    '_ 나 - 로 이어진 이름표는 잡지 않는다: %s',
+    (line) => {
+      expect(findSecrets(line, { isCode: true })).toEqual([]);
+    },
+  );
+});
+
 describe('findSecrets: 코드와 설정 파일의 차이', () => {
   const unquoted = ['DB_PASSWORD=hunter2hunter2', 'password: hunter2hunter2'];
 

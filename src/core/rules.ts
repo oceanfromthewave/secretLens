@@ -19,12 +19,13 @@ export interface Rule
 
 // "password = ..." 줄에서 값이 진짜 비밀이 아닌 경우를 걸러낸다.
 // 코드 참조(process.env...), 템플릿(${...}, {{...}}, <...>), 경로·주소(/..., https://...), 안내용 값(your..., xxx, ..., ••••, 여기에...),
-// 타입 이름(string 등), 이름표 같은 글자뿐인 값(password = password, TOKEN_KEY = "auth_token")
+// 타입 이름(string 등), 이름표 같은 값(password = password, TOKEN_KEY = "auth_token", 글자와 _ - 로만 이뤄지고 _ 나 - 가 있는 것)
 const NOT_A_REAL_VALUE = [
     '(?!',
     '(?:process\\.|import\\.meta|os\\.environ|env\\.|\\$|<|%|\\{|/|https?:|your|x{3,}|\\*{3,}|•|changeme|example|placeholder|여기에)',
     '|(?:string|number|boolean|any|undefined|null|true|false)\\b',
-    '|[a-z_-]*(?:password|passwd|secret|token|key)[a-z_-]*(?=[\'"`\\s,)]|$)',
+    '|(?:password|passwd|secret|token|key)(?=[\'"`\\s,)]|$)',
+    '|(?=[a-z]*[_-])[a-z_-]*(?:password|passwd|secret|token|key)[a-z_-]*(?=[\'"`\\s,)]|$)',
     '|[^\\s\'"`]*\\.\\.\\.',
     ')',
 ].join('');
