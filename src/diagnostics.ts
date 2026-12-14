@@ -1,0 +1,43 @@
+import * as vscode from 'vscode';
+import { findSecrets } from './core/scan';
+import type { SecretFinding, Severity } from './core/types';
+
+const SEVERITY: Record<Severity, vscode.DiagnosticSeverity> = {
+    error: vscode.DiagnosticSeverity.Error,
+    warning: vscode.DiagnosticSeverity.Warning,
+};
+
+/** 코어의 감지 결과를 VS Code가 그릴 수 있는 Diagnostic으로 바꾼다. */
+export function toDiagnostic(finding: SecretFinding): vscode.Diagnostic
+{
+    const range = new vscode.Range(
+        finding.line,
+        finding.startColumn,
+        finding.line,
+        finding.endColumn,
+    );
+    const diagnostic = new vscode.Diagnostic(range, finding.message, SEVERITY[finding.severity]);
+    diagnostic.source = 'SecretLens';
+    diagnostic.code = finding.ruleId;
+    return diagnostic;
+}
+
+/** 디스크의 파일과 아직 저장하지 않은 새 파일만 검사한다. 출력 창, git 비교 화면 등은 제외한다. */
+function isScannable(document: vscode.TextDocument): boolean
+{
+    return document.uri.scheme === 'file' || document.uri.scheme === 'untitled';
+}
+
+/** 문서를 검사해서 결과를 반영한다. 이전 표시는 항상 새 결과로 바뀌므로, 비밀값이 사라지면 밑줄도 사라진다. */
+export function updateDiagnostics(
+    document: vscode.TextDocument,
+    collection: vscode.DiagnosticCollection,
+): void
+{
+    if (!isScannable(document))
+    {
+        collection.delete(document.uri);
+        return;
+    }
+    collection.set(document.uri, findSecrets(document.getText()).map(toDiagnostic));
+}
