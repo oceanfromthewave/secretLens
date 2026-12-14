@@ -32,6 +32,18 @@ async function editAndSave(doc: vscode.TextDocument): Promise<void> {
   assert.ok(await doc.save(), '저장에 실패했다');
 }
 
+/** 문서 전체에 대해 VS Code가 보여 줄 빠른 수정 목록을 가져온다. */
+async function quickFixes(doc: vscode.TextDocument): Promise<vscode.CodeAction[]> {
+  const range = new vscode.Range(0, 0, doc.lineCount, 0);
+  const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
+    'vscode.executeCodeActionProvider',
+    doc.uri,
+    range,
+    vscode.CodeActionKind.QuickFix.value,
+  );
+  return actions ?? [];
+}
+
 const steps: [string, () => Promise<void>][] = [
   [
     '확장이 켜진다',
@@ -160,6 +172,46 @@ const steps: [string, () => Promise<void>][] = [
       await waitFor('규칙 꺼짐', () => !codes(doc.uri).includes('aws-access-key'));
 
       await config.update('disabledRules', [], vscode.ConfigurationTarget.Global);
+      await waitFor('규칙 복귀', () => codes(doc.uri).includes('aws-access-key'));
+    },
+  ],
+  [
+    '빠른 수정: 이 줄 무시를 고르면 위에 주석이 들어가고 경고가 사라진다',
+    async () => {
+      const file = path.join(fixture, 'app.py');
+      writeFileSync(file, 'password = "hunter2hunter2"\n');
+      const doc = await vscode.workspace.openTextDocument(file);
+      await waitFor('hardcoded-credential', () => codes(doc.uri).includes('hardcoded-credential'));
+
+      const action = (await quickFixes(doc)).find((a) => a.title.includes('이 줄 무시'));
+      assert.ok(action?.edit, '이 줄 무시 동작이 없다');
+      assert.ok(await vscode.workspace.applyEdit(action.edit));
+
+      assert.equal(doc.lineAt(0).text, '# secretlens-ignore-next-line');
+      assert.equal(doc.lineAt(1).text, 'password = "hunter2hunter2"');
+      await waitFor('경고 제거', () => !codes(doc.uri).includes('hardcoded-credential'));
+    },
+  ],
+  [
+    '빠른 수정: 이 규칙 끄기를 고르면 설정에 적히고 경고가 사라진다',
+    async () => {
+      const fakeKey = ['AKI', 'A', 'ABCDEFGHIJKLMNOP'].join('');
+      const doc = await vscode.workspace.openTextDocument({ content: `key = "${fakeKey}"\n` });
+      await waitFor('aws-access-key', () => codes(doc.uri).includes('aws-access-key'));
+
+      const action = (await quickFixes(doc)).find((a) =>
+        a.title.includes("'aws-access-key' 규칙 끄기"),
+      );
+      assert.ok(action?.command, '규칙 끄기 동작이 없다');
+      await vscode.commands.executeCommand(
+        action.command.command,
+        ...(action.command.arguments ?? []),
+      );
+      await waitFor('규칙 꺼짐', () => !codes(doc.uri).includes('aws-access-key'));
+
+      const config = vscode.workspace.getConfiguration('secretLens');
+      assert.deepEqual(config.get('disabledRules'), ['aws-access-key']);
+      await config.update('disabledRules', undefined, vscode.ConfigurationTarget.Workspace);
       await waitFor('규칙 복귀', () => codes(doc.uri).includes('aws-access-key'));
     },
   ],

@@ -280,6 +280,14 @@ describe('findSecrets: 무시와 끄기', () => {
     expect(findings.map((f) => f.line)).toEqual([1]);
   });
 
+  it('secretlens-ignore-next-line 주석은 다음 줄 하나만 건너뛴다', () => {
+    const text = [`// secretlens-ignore-next-line`, `a = "${FAKE.aws}"`, `b = "${FAKE.aws}"`].join(
+      '\n',
+    );
+
+    expect(findSecrets(text).map((f) => f.line)).toEqual([2]);
+  });
+
   it('disabledRules에 적은 규칙만 건너뛴다', () => {
     const text = `a = "${FAKE.aws}"\nCookie: ${FAKE.jwt}`;
 

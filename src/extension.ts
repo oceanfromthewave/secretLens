@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { updateDiagnostics } from "./diagnostics";
 import { updateEnvFileDiagnostics } from './envDiagnostics';
+import { DISABLE_RULE_COMMAND, disableRule, quickFixProvider } from './quickFix';
 
 // VS Code가 확장을 켤 때 한 번 호출한다
 export function activate(context: vscode.ExtensionContext): void
@@ -51,6 +52,13 @@ export function activate(context: vscode.ExtensionContext): void
         {
             if (event.affectsConfiguration('secretLens')) vscode.workspace.textDocuments.forEach(scan);
         }),
+        // 경고 위의 전구 메뉴: 이 줄 무시, 이 규칙 끄기
+        vscode.languages.registerCodeActionsProvider(
+            [{ scheme: 'file' }, { scheme: 'untitled' }],
+            quickFixProvider,
+            { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] },
+        ),
+        vscode.commands.registerCommand(DISABLE_RULE_COMMAND, disableRule),
         // 저장할 때마다 다시 확인한다. .gitignore를 고치거나 git rm 한 뒤에도 경고가 바로 갱신된다.
         vscode.workspace.onDidSaveTextDocument(() => refreshEnvFiles()),
         // 폴더를 신뢰하기 전에는 git을 실행하지 않았으므로, 신뢰하는 순간 다시 확인한다.

@@ -1,8 +1,6 @@
+import { IGNORE_MARKER, IGNORE_NEXT_LINE_MARKER } from './ignore';
 import { RULES } from './rules';
 import type { SecretFinding } from './types';
-
-/** 줄 어디에든 이 글자가 있으면 그 줄은 검사하지 않는다. (주석으로 적으면 된다: // secretlens-ignore) */
-const IGNORE_MARKER = 'secretlens-ignore';
 
 /** 한 줄이 이보다 길면 건너뛴다. (압축한 코드 한 줄에서 정규식이 오래 걸리는 것을 막는다) */
 export const MAX_LINE_LENGTH = 5000;
@@ -30,8 +28,12 @@ export function findSecrets(
     ),
   );
 
+  let skipNextLine = false;
   text.split(/\r?\n/).forEach((lineText, line) => {
-    if (lineText.length > MAX_LINE_LENGTH || lineText.toLowerCase().includes(IGNORE_MARKER)) return;
+    const skipThisLine = skipNextLine;
+    const lower = lineText.toLowerCase();
+    skipNextLine = lower.includes(IGNORE_NEXT_LINE_MARKER);
+    if (skipThisLine || lower.includes(IGNORE_MARKER) || lineText.length > MAX_LINE_LENGTH) return;
 
     const lineFindings: SecretFinding[] = [];
 
