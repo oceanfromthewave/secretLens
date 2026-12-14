@@ -215,6 +215,25 @@ const steps: [string, () => Promise<void>][] = [
       await waitFor('규칙 복귀', () => codes(doc.uri).includes('aws-access-key'));
     },
   ],
+  [
+    '터미널에서 git add 하고 .gitignore를 고치면 저장하지 않아도 경고가 바뀐다',
+    async () => {
+      const file = path.join(fixture, 'staging.env');
+      writeFileSync(file, 'A=1\n');
+      const doc = await vscode.workspace.openTextDocument(file);
+      await waitFor('env-file-unignored', () => codes(doc.uri).includes('env-file-unignored'));
+
+      git('add', 'staging.env'); // 저장도 편집도 하지 않는다.
+      await waitFor('env-file-tracked', () => codes(doc.uri).includes('env-file-tracked'));
+
+      git('rm', '--cached', '-f', 'staging.env');
+      writeFileSync(path.join(fixture, '.gitignore'), '.env.*\nstaging.env\n');
+      await waitFor(
+        '환경변수 파일 경고 제거',
+        () => !codes(doc.uri).some((code) => code.startsWith('env-file-')),
+      );
+    },
+  ],
 ];
 
 export async function run(): Promise<void> {

@@ -31,6 +31,17 @@ export function activate(context: vscode.ExtensionContext): void
     // 열려 있는 모든 환경변수 파일의 Git 상태를 다시 확인한다.
     const refreshEnvFiles = () => vscode.workspace.textDocuments.forEach((document) => void checkEnvFile(document));
 
+    // 터미널에서 git add, git rm을 하거나 .gitignore를 고쳐도 저장하지 않고 바로 반영한다.
+    // 짧은 시간에 여러 번 바뀌므로 잠깐 모아서 한 번만 확인한다.
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const refreshSoon = () =>
+    {
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(refreshEnvFiles, 300);
+    };
+    const gitIgnoreWatcher = vscode.workspace.createFileSystemWatcher('**/.gitignore');
+    const gitIndexWatcher = vscode.workspace.createFileSystemWatcher('**/.git/index');
+
     // 확장이 켜지기 전에 이미 열려 있던 문서부터 검사한다.
     vscode.workspace.textDocuments.forEach(scan);
     refreshEnvFiles();
@@ -38,6 +49,14 @@ export function activate(context: vscode.ExtensionContext): void
     context.subscriptions.push(
         diagnostics,
         envDiagnostics,
+        gitIgnoreWatcher,
+        gitIndexWatcher,
+        gitIgnoreWatcher.onDidChange(refreshSoon),
+        gitIgnoreWatcher.onDidCreate(refreshSoon),
+        gitIgnoreWatcher.onDidDelete(refreshSoon),
+        gitIndexWatcher.onDidChange(refreshSoon),
+        gitIndexWatcher.onDidCreate(refreshSoon),
+        { dispose: () => clearTimeout(refreshTimer) },
         vscode.workspace.onDidOpenTextDocument(scan),
         vscode.workspace.onDidChangeTextDocument((event) => scan(event.document)),
         vscode.workspace.onDidCloseTextDocument((document) =>
