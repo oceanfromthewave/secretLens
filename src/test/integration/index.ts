@@ -1,7 +1,7 @@
 // 진짜 VS Code 안에서 실행되는 통합 시험. scripts/integration.mjs가 VS Code를 띄워 이 파일의 run()을 부른다.
 import * as assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 
@@ -232,6 +232,34 @@ const steps: [string, () => Promise<void>][] = [
         '환경변수 파일 경고 제거',
         () => !codes(doc.uri).some((code) => code.startsWith('env-file-')),
       );
+    },
+  ],
+  [
+    'excludeFiles에 맞는 파일(node_modules 등)은 내용 검사를 하지 않는다',
+    async () => {
+      const fakeKey = ['AKI', 'A', 'ABCDEFGHIJKLMNOP'].join('');
+      mkdirSync(path.join(fixture, 'node_modules', 'pkg'), { recursive: true });
+      const vendored = path.join(fixture, 'node_modules', 'pkg', 'index.js');
+      const own = path.join(fixture, 'own.js');
+      writeFileSync(vendored, `const k = "${fakeKey}";\n`);
+      writeFileSync(own, `const k = "${fakeKey}";\n`);
+
+      const vendoredDoc = await vscode.workspace.openTextDocument(vendored);
+      const ownDoc = await vscode.workspace.openTextDocument(own);
+      await waitFor('own.js 경고', () => codes(ownDoc.uri).includes('aws-access-key'));
+      assert.deepEqual(codes(vendoredDoc.uri), [], 'node_modules 파일에 경고가 떴다');
+
+      // 설정으로 own.js도 제외하면 사라지고, 되돌리면 돌아온다.
+      const config = vscode.workspace.getConfiguration('secretLens');
+      const defaults = config.get<string[]>('excludeFiles', []);
+      await config.update(
+        'excludeFiles',
+        [...defaults, '**/own.js'],
+        vscode.ConfigurationTarget.Workspace,
+      );
+      await waitFor('own.js 제외', () => !codes(ownDoc.uri).includes('aws-access-key'));
+      await config.update('excludeFiles', undefined, vscode.ConfigurationTarget.Workspace);
+      await waitFor('own.js 복귀', () => codes(ownDoc.uri).includes('aws-access-key'));
     },
   ],
 ];

@@ -37,6 +37,22 @@
           },
           "default": [],
           "markdownDescription": "검사하지 않을 규칙의 ID 목록입니다. 밑줄에 마우스를 올리면 보이는 코드(예: `jwt`, `hardcoded-fallback`)를 적으세요. 한 줄만 건너뛰려면 그 줄에 `secretlens-ignore` 주석을 적으면 됩니다."
+        },
+        "secretLens.excludeFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/node_modules/**",
+            "**/*.min.js",
+            "**/*.min.css",
+            "**/*.map",
+            "**/package-lock.json",
+            "**/pnpm-lock.yaml",
+            "**/yarn.lock"
+          ],
+          "markdownDescription": "내용 검사를 하지 않을 파일의 glob 목록입니다. 만들어진 파일이나 잠금 파일을 제외하는 데 씁니다. 테스트 파일도 빼려면 `**/*.test.*`를 추가하세요. 환경변수 파일의 Git 상태 확인에는 영향이 없습니다."
         }
       }
     }
@@ -49,7 +65,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:integration": "node scripts/integration.mjs",
-    "package": "node esbuild.js --production && vsce package --no-dependencies"
+    "package": "node esbuild.js --production && vsce package --no-dependencies",
+    "test:vsix": "pnpm package && node scripts/integration.mjs vsix"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

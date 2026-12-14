@@ -35,6 +35,12 @@ function isScannable(document: vscode.TextDocument): boolean
     return document.uri.scheme === 'file' || document.uri.scheme === 'untitled';
 }
 
+/** 설정 secretLens.excludeFiles의 glob 중 하나라도 이 문서와 맞으면 true. */
+function isExcluded(document: vscode.TextDocument, globs: string[]): boolean
+{
+    return globs.some((pattern) => vscode.languages.match({ pattern }, document) > 0);
+}
+
 /**
  * 문서를 검사해서 결과를 반영한다. 이전 표시는 항상 새 결과로 바뀌므로, 비밀값이 사라지면 밑줄도 사라진다.
  * skip이 true이면 검사하지 않고 표시를 지운다. (.gitignore로 막힌 .env 파일처럼 비밀값이 있어야 정상인 문서)
@@ -45,13 +51,12 @@ export function updateDiagnostics(
     skip = false,
 ): void
 {
-    if (skip || !isScannable(document))
+    const config = vscode.workspace.getConfiguration('secretLens');
+    if (skip || !isScannable(document) || isExcluded(document, config.get<string[]>('excludeFiles', [])))
     {
         collection.delete(document.uri);
         return;
     }
-    const disabledRules = vscode.workspace
-        .getConfiguration('secretLens')
-        .get<string[]>('disabledRules', []);
+    const disabledRules = config.get<string[]>('disabledRules', []);
     collection.set(document.uri, findSecrets(document.getText(), { disabledRules, isCode: CODE_LANGUAGES.has(document.languageId) }).map(toDiagnostic));
 }
