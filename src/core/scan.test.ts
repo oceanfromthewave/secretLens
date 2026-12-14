@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { RULES } from './rules';
+import { findSecrets } from './scan';
+
+// 시험용 가짜 키는 조각을 이어 붙여 만든다. 소스에 키 모양의 글자가 그대로 있으면
+// 다른 비밀값 스캐너(GitHub 등)가 진짜로 오인해 경고를 낼 수 있다. 모두 임의의 글자이고 실제 키가 아니다.
+const j = (...parts: string[]) => parts.join('');
+const FAKE = {
+  aws: j('AKI', 'A', 'ABCDEFGHIJKLMNOP'),
+  github: j('gh', 'p_', 'a'.repeat(36)),
+  sk: j('sk', '-', 'abcdefghijklmnopqrstuv'),
+  google: j('AI', 'za', 'A'.repeat(35)),
+  slack: j('xo', 'xb-', '1234567890-abcdef'),
+  stripe: j('sk', '_live_', 'abcdefghijklmnop'),
+  privateKey: j('-----BEGIN RSA ', 'PRIVATE KEY-----'),
+  jwt: j('ey', 'Jhbgc0123456789', '.', 'ey', 'Jzdwi0123456789', '.', 'abcdefghij12345'),
+};
+
+describe('findSecrets: 잡아야 하는 것', () => {
+  it.each([
+    ['aws-access-key', `const k = "${FAKE.aws}";`, FAKE.aws],
+    ['github-token', `token: ${FAKE.github}`, FAKE.github],
+    ['secret-key-sk', `OPENAI=${FAKE.sk}`, FAKE.sk],
+    ['google-api-key', `key=${FAKE.google}`, FAKE.google],
+    ['slack-token', `SLACK ${FAKE.slack}`, FAKE.slack],
+    ['stripe-key', `STRIPE=${FAKE.stripe}`, FAKE.stripe],
+    ['private-key', FAKE.privateKey, FAKE.privateKey],
+    ['jwt', `Cookie: ${FAKE.jwt}`, FAKE.jwt],
+    ['korean-rrn', 'id: 900101-1234567', '900101-1234567'],
+    ['hardcoded-credential', 'DB_PASSWORD=hunter2hunter2', 'PASSWORD=hunter2hunter2'],
+    ['hardcoded-credential', '  "apiKey": "abcd1234efgh",', 'apiKey": "abcd1234efgh",'],
+  ])('%s: %s', (ruleId, line, secret) => {
+    const findings = findSecrets(line);
+
+    expect(findings.map((f) => f.ruleId)).toContain(ruleId);
+    const found = findings.find((f) => f.ruleId === ruleId)!;
+    // 위치가 정확해야 밑줄이 맞는 곳에 그어진다.
+    expect(line.slice(found.startColumn, found.endColumn)).toBe(secret);
+  });
+});
+
+describe('findSecrets: 잡으면 안 되는 것(오탐)', () => {
+  it.each([
+    'const a = 1;',
+    'password: string,',
+    'const password = getPassword();',
+    'secret: process.env.SECRET,',
+    'DB_PASSWORD=여기에_실제_비밀번호',
+    'password = request.body.password;',
+    'apiKey = <YOUR_KEY>',
+    'const task-runner = 1',
+    'passwordInput.value = ""',
+    'api_key=${API_KEY}',
+    'secret: true,',
+    'const secretsManager = new SecretsManager();',
+    'Authorization: `Bearer ${token}`',
+  ])('%s', (line) => {
+    expect(findSecrets(line)).toEqual([]);
+  });
+
+  it('빈 텍스트는 아무것도 찾지 않는다', () => {
+    expect(findSecrets('')).toEqual([]);
+  });
+});
+
+describe('findSecrets: 위치와 줄 처리', () => {
+  it('줄 번호는 0부터 센다', () => {
+    const findings = findSecrets(['a', 'b', `k = ${FAKE.aws}`].join('\n'));
+    expect(findings).toHaveLength(1);
+    expect(findings[0].line).toBe(2);
+  });
+
+  it('Windows 줄바꿈(CRLF)도 같은 결과를 낸다', () => {
+    const lines = ['x = 1', 'DB_PASSWORD=hunter2hunter2', `k = ${FAKE.aws}`];
+    const unix = findSecrets(lines.join('\n'));
+    const windows = findSecrets(lines.join('\r\n'));
+
+    expect(unix).toHaveLength(2);
+    expect(windows).toEqual(unix);
+  });
+
+  it('한 줄에 값이 둘이면 둘 다 찾는다', () => {
+    const line = `A=${FAKE.aws} B=${FAKE.aws}`;
+    const findings = findSecrets(line);
+
+    expect(findings.map((f) => f.startColumn)).toEqual([2, line.lastIndexOf(FAKE.aws)]);
+  });
+
+  it('같은 입력은 항상 같은 결과를 낸다 (정규식 상태가 남지 않는다)', () => {
+    const text = `k = ${FAKE.aws}\nm = ${FAKE.aws}`;
+    expect(findSecrets(text)).toEqual(findSecrets(text));
+  });
+});
+
+describe('findSecrets: 겹치는 결과', () => {
+  it('같은 값을 구체적인 규칙과 일반 규칙이 함께 잡으면 구체적인 것 하나만 남긴다', () => {
+    const findings = findSecrets(`OPENAI_API_KEY=${FAKE.sk}`);
+
+    expect(findings.map((f) => f.ruleId)).toEqual(['secret-key-sk']);
+  });
+
+  it('겹치지 않는 결과는 시작 위치 순서로 모두 남긴다', () => {
+    const findings = findSecrets(`${FAKE.stripe} ${FAKE.aws}`);
+
+    expect(findings.map((f) => f.ruleId)).toEqual(['stripe-key', 'aws-access-key']);
+  });
+});
+
+describe('findSecrets: 값을 새기지 않는다', () => {
+  it('결과 어디에도 찾은 값이 들어 있지 않다', () => {
+    const json = JSON.stringify(findSecrets(`k = ${FAKE.aws}\nDB_PASSWORD=hunter2hunter2`));
+
+    expect(json).not.toContain(FAKE.aws);
+    expect(json).not.toContain('hunter2');
+  });
+});
+
+describe('RULES: 규칙 목록 점검', () => {
+  it('모든 규칙은 g 플래그가 있다 (matchAll에 필요)', () => {
+    for (const rule of RULES) {
+      expect(rule.pattern.flags, rule.id).toContain('g');
+    }
+  });
+
+  it('규칙 ID는 중복되지 않는다', () => {
+    const ids = RULES.map((rule) => rule.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
