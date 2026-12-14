@@ -23,6 +23,9 @@ const NOT_A_REAL_VALUE = [
 
 const CREDENTIAL_NAME = '(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)';
 
+// 환경변수 이름에 SECRET, KEY, TOKEN, PASSWORD 같은 단어가 들어 있는 경우. (KEYCLOAK처럼 글자가 이어지는 이름은 제외)
+const ENV_SECRET_NAME = '\\w*(?<![A-Za-z])(?:SECRET|KEY|TOKEN|PASSWORD|PASSWD)(?![A-Za-z])\\w*';
+
 export const RULES: readonly Rule[] = [
     {
         id: 'private-key',
@@ -98,6 +101,18 @@ export const RULES: readonly Rule[] = [
         pattern: new RegExp(
             `${CREDENTIAL_NAME}\\w*['"]?\\s*[:=]\\s*['"]?${NOT_A_REAL_VALUE}[^\\s'"();,]{6,}['"]?\\s*,?\\s*$`,
             'gi',
+        ),
+    },
+    {
+        id: 'hardcoded-fallback',
+        message:
+            '환경변수가 없을 때 쓰는 기본값으로 비밀값이 코드에 적혀 있습니다. 배포할 때 변수를 빠뜨리면 이 값이 그대로 쓰입니다.',
+        severity: 'warning',
+        // JavaScript: process.env.NAME || '값'   Python: os.environ.get('NAME', '값')
+        pattern: new RegExp(
+            `process\\.env\\.${ENV_SECRET_NAME}\\s*(?:\\|\\||\\?\\?)\\s*(['"\`])[^'"\`]{3,}\\1` +
+            `|os\\.(?:environ\\.get|getenv)\\(\\s*['"]${ENV_SECRET_NAME}['"]\\s*,\\s*['"][^'"]{3,}['"]\\s*\\)`,
+            'g',
         ),
     },
 ];

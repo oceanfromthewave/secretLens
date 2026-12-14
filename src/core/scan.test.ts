@@ -29,6 +29,31 @@ describe('findSecrets: 잡아야 하는 것', () => {
     ['korean-rrn', 'id: 900101-1234567', '900101-1234567'],
     ['hardcoded-credential', 'DB_PASSWORD=hunter2hunter2', 'PASSWORD=hunter2hunter2'],
     ['hardcoded-credential', '  "apiKey": "abcd1234efgh",', 'apiKey": "abcd1234efgh",'],
+    [
+      'hardcoded-fallback',
+      "const jwtSecret = process.env.JWT_SECRET || 'my_jwt_secret';",
+      "process.env.JWT_SECRET || 'my_jwt_secret'",
+    ],
+    [
+      'hardcoded-fallback',
+      'const s = process.env.SECRET ?? "changeme-secret";',
+      'process.env.SECRET ?? "changeme-secret"',
+    ],
+    [
+      'hardcoded-fallback',
+      'jwt.verify(t, process.env.JWT_SECRET || "fallback")',
+      'process.env.JWT_SECRET || "fallback"',
+    ],
+    [
+      'hardcoded-fallback',
+      'SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key")',
+      'os.environ.get("SECRET_KEY", "dev-secret-key")',
+    ],
+    [
+      'hardcoded-fallback',
+      "token = os.getenv('API_TOKEN', 'abc123')",
+      "os.getenv('API_TOKEN', 'abc123')",
+    ],
   ])('%s: %s', (ruleId, line, secret) => {
     const findings = findSecrets(line);
 
@@ -54,6 +79,16 @@ describe('findSecrets: 잡으면 안 되는 것(오탐)', () => {
     'secret: true,',
     'const secretsManager = new SecretsManager();',
     'Authorization: `Bearer ${token}`',
+    // 대체값이 있어도 비밀값 이름이 아니거나, 대체값이 비어 있거나, 값이 아니라 코드면 잡지 않는다.
+    'const secret = process.env.JWT_SECRET;',
+    'const port = process.env.PORT || 3000;',
+    "const env = process.env.NODE_ENV || 'development';",
+    "const url = process.env.KEYCLOAK_URL || 'http://localhost:8080';",
+    "const k = process.env.API_KEY || '';",
+    'x = os.environ.get("DEBUG", "false")',
+    'const a = process.env.JWT_SECRET || process.env.OTHER_SECRET;',
+    'const a = process.env.JWT_SECRET ?? getSecret();',
+    'if (!process.env.JWT_SECRET) throw new Error("JWT_SECRET 필요");',
   ])('%s', (line) => {
     expect(findSecrets(line)).toEqual([]);
   });
