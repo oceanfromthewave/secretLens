@@ -212,6 +212,62 @@ describe('findSecrets: 너무 긴 줄과 문서', () => {
   });
 });
 
+describe('findSecrets: 더 많은 키 형식', () => {
+  const j2 = (...parts: string[]) => parts.join('');
+  const more: [string, string, string][] = [
+    [
+      'gitlab-token',
+      'token: ' + j2('gl', 'pat-', 'a1B2c3D4e5F6g7H8i9J0'),
+      j2('gl', 'pat-', 'a1B2c3D4e5F6g7H8i9J0'),
+    ],
+    ['npm-token', 'NPM=' + j2('np', 'm_', 'a'.repeat(36)), j2('np', 'm_', 'a'.repeat(36))],
+    ['huggingface-token', 'HF=' + j2('h', 'f_', 'A'.repeat(34)), j2('h', 'f_', 'A'.repeat(34))],
+    [
+      'sendgrid-key',
+      'k=' + j2('S', 'G.', 'a'.repeat(22), '.', 'b'.repeat(43)),
+      j2('S', 'G.', 'a'.repeat(22), '.', 'b'.repeat(43)),
+    ],
+    [
+      'telegram-bot-token',
+      'bot ' + j2('123456789', ':', 'AA', 'c'.repeat(33)),
+      j2('123456789', ':', 'AA', 'c'.repeat(33)),
+    ],
+    [
+      'url-credentials',
+      'DATABASE_URL=postgres://app:s3cretPw@db.example.com/app',
+      'postgres://app:s3cretPw@',
+    ],
+    ['url-credentials', 'redis://:longpassword9@cache:6379', 'redis://:longpassword9@'],
+    ['hardcoded-token', 'const token = "abcd1234efgh5678ijkl";', 'token = "abcd1234efgh5678ijkl"'],
+    ['hardcoded-token', "csrfToken: 'a1b2c3d4e5f6a7b8c9d0'", "csrfToken: 'a1b2c3d4e5f6a7b8c9d0'"],
+  ];
+
+  it.each(more)('%s: %s', (ruleId, line, secret) => {
+    const found = findSecrets(line, { isCode: true }).find((f) => f.ruleId === ruleId);
+
+    expect(found, ruleId).toBeDefined();
+    expect(line.slice(found!.startColumn, found!.endColumn)).toBe(secret);
+  });
+
+  it.each([
+    'https://user:password@example.com/path',
+    'postgres://postgres:postgres@localhost/db',
+    'mongodb://${USER}:${PASS}@host/db',
+    'jdbc:postgresql://localhost:5432/mydb',
+    'http://localhost:3000/api',
+    'git@github.com:owner/repo.git',
+    'const token = "";',
+    'const token = "Bearer";',
+    'const tokenKey = "access_token";',
+    'const token = req.headers.authorization;',
+    'const tokenUrl = "https://example.com/oauth/token1234567890";',
+    'const token = "abcdefghijklmnopqrstu";',
+    'const t = process.env.TOKEN1234567890123;',
+  ])('잡지 않는다: %s', (line) => {
+    expect(findSecrets(line, { isCode: true })).toEqual([]);
+  });
+});
+
 describe('findSecrets: 무시와 끄기', () => {
   it('secretlens-ignore 주석이 있는 줄은 검사하지 않는다', () => {
     expect(findSecrets(`k = "${FAKE.aws}"; // secretlens-ignore`)).toEqual([]);

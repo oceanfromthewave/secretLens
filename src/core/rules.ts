@@ -87,6 +87,48 @@ export const RULES: readonly Rule[] = [
         pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g,
     },
     {
+        id: 'gitlab-token',
+        message: 'GitLab 토큰으로 보입니다.',
+        severity: 'error',
+        pattern: /\bglpat-[A-Za-z0-9_-]{20,}/g,
+    },
+    {
+        id: 'npm-token',
+        message: 'npm 토큰으로 보입니다.',
+        severity: 'error',
+        pattern: /\bnpm_[A-Za-z0-9]{36}\b/g,
+    },
+    {
+        id: 'huggingface-token',
+        message: 'Hugging Face 토큰으로 보입니다.',
+        severity: 'error',
+        pattern: /\bhf_[A-Za-z0-9]{34,}\b/g,
+    },
+    {
+        id: 'sendgrid-key',
+        message: 'SendGrid API 키로 보입니다.',
+        severity: 'error',
+        pattern: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g,
+    },
+    {
+        id: 'telegram-bot-token',
+        message: '텔레그램 봇 토큰으로 보입니다.',
+        severity: 'error',
+        pattern: /\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b/g,
+    },
+    {
+        id: 'url-credentials',
+        message: '주소(URL)에 비밀번호가 들어 있습니다.',
+        severity: 'warning',
+        // scheme://사용자:비밀번호@호스트. 자리표시(${...}, <...>)와 흔한 예시 비밀번호(password, root 등)는 제외한다.
+        pattern: new RegExp(
+            `\\b[a-z][a-z0-9+.-]*://[^\\s:/@'"\`<>\${}]*:` +
+                `(?!(?:pass(?:word)?|pwd|secret|root|admin|postgres|test|user|changeme|example|x{3,}|\\*+)@)` +
+                `[^\\s@/'"\`<>\${}]{3,}@`,
+            'gi',
+        ),
+    },
+    {
         id: 'jwt',
         message: 'JWT 토큰으로 보입니다.',
         severity: 'warning',
@@ -116,6 +158,16 @@ export const RULES: readonly Rule[] = [
         // 설정 파일: 이름 + (: 또는 =) + 따옴표 없는 값 + 줄 끝. 값에 ( ) ; 가 있으면 코드로 보고 제외한다.
         configPattern: new RegExp(
             `${CREDENTIAL_NAME}\\w*['"]?\\s*[:=]\\s*['"]?${NOT_A_REAL_VALUE}[^\\s'"();,]{6,}['"]?\\s*,?\\s*$`,
+            'gi',
+        ),
+    },
+    {
+        id: 'hardcoded-token',
+        message: '토큰이 코드에 직접 적혀 있는 것 같습니다.',
+        severity: 'warning',
+        // token 변수에 따옴표로 감싼 긴 값(글자와 숫자가 섞인 16자 이상)을 넣은 경우. 이름표 같은 글자뿐인 값은 제외한다.
+        pattern: new RegExp(
+            `\\w*token\\w*${ASSIGN}(['"\`])(?=[^'"\`\\s]*\\d)(?=[^'"\`\\s]*[a-z])${NOT_A_REAL_VALUE}[^'"\`\\s]{16,}\\1`,
             'gi',
         ),
     },
