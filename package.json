@@ -1,6 +1,6 @@
 {
   "name": "secret-lens",
-  "displayName": "SecretLens",
+  "displayName": "SecretLens - Leaked Secret Detector",
   "description": "코드와 설정 파일에 들어간 API 키, 비밀번호, 토큰을 저장하기 전에 알려 줍니다.",
   "version": "0.0.1",
   "publisher": "secretlens",
