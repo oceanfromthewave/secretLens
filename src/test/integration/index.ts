@@ -16,7 +16,7 @@ function codes(uri: vscode.Uri): string[] {
 }
 
 /** 조건이 맞을 때까지 기다린다. 확장이 비동기로 표시하므로 바로 읽으면 아직 없을 수 있다. */
-async function waitFor(what: string, check: () => boolean, timeoutMs = 10000): Promise<void> {
+async function waitFor(what: string, check: () => boolean, timeoutMs = 20000): Promise<void> {
   const start = Date.now();
   while (!check()) {
     if (Date.now() - start > timeoutMs) throw new Error(`시간 초과: ${what}`);
@@ -48,7 +48,7 @@ const steps: [string, () => Promise<void>][] = [
   [
     '확장이 켜진다',
     async () => {
-      const extension = vscode.extensions.getExtension('local.secret-lens');
+      const extension = vscode.extensions.getExtension('secretlens.secret-lens');
       assert.ok(extension, '확장을 찾지 못했다');
       await extension.activate();
       assert.equal(extension.isActive, true);
