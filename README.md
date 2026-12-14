@@ -20,6 +20,7 @@ pnpm watch      # 저장할 때마다 dist를 다시 만든다
 # VS Code에서 F5 → 확장 개발용 창이 열린다
 pnpm typecheck  # 타입 검사
 pnpm test       # 단위 테스트
+pnpm test:integration  # 진짜 VS Code(최소 지원 버전 1.100)를 내려받아 띄워서 하는 통합 시험
 ```
 
 ## 라이선스
