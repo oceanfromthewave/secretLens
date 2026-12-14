@@ -47,6 +47,7 @@ pnpm watch             # 저장할 때마다 dist를 다시 만든다
 pnpm typecheck         # 타입 검사
 pnpm test              # 단위 테스트
 pnpm test:integration  # 진짜 VS Code(최소 지원 버전 1.100)를 내려받아 띄워서 하는 통합 시험
+pnpm test:vsix         # 만든 .vsix를 진짜로 설치해서 같은 통합 시험
 pnpm package           # 설치 파일(.vsix) 만들기
 ```
 

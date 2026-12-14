@@ -21,3 +21,5 @@ jobs:
       - run: pnpm package
       # 진짜 VS Code를 띄우는 시험은 화면이 필요해서 가상 화면(xvfb)에서 실행한다.
       - run: xvfb-run -a pnpm test:integration
+      # 만든 .vsix를 진짜로 설치해서 같은 시험을 한 번 더 돌린다.
+      - run: xvfb-run -a node scripts/integration.mjs vsix
