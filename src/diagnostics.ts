@@ -22,6 +22,13 @@ export function toDiagnostic(finding: SecretFinding): vscode.Diagnostic
     return diagnostic;
 }
 
+// 소스 코드 언어. 이 언어에서는 따옴표 없는 값(password = password)을 비밀값으로 보지 않는다.
+const CODE_LANGUAGES = new Set([
+    'javascript', 'javascriptreact', 'typescript', 'typescriptreact', 'python', 'java', 'kotlin',
+    'go', 'rust', 'csharp', 'php', 'ruby', 'swift', 'c', 'cpp', 'scala', 'dart', 'lua', 'perl', 'r',
+    'vue', 'svelte',
+]);
+
 /** 디스크의 파일과 아직 저장하지 않은 새 파일만 검사한다. 출력 창, git 비교 화면 등은 제외한다. */
 function isScannable(document: vscode.TextDocument): boolean
 {
@@ -46,5 +53,5 @@ export function updateDiagnostics(
     const disabledRules = vscode.workspace
         .getConfiguration('secretLens')
         .get<string[]>('disabledRules', []);
-    collection.set(document.uri, findSecrets(document.getText(), { disabledRules }).map(toDiagnostic));
+    collection.set(document.uri, findSecrets(document.getText(), { disabledRules, isCode: CODE_LANGUAGES.has(document.languageId) }).map(toDiagnostic));
 }

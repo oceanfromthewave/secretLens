@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RULES } from './rules';
-import { findSecrets } from './scan';
+import { findSecrets, MAX_LINE_LENGTH, MAX_TEXT_LENGTH } from './scan';
 
 // 시험용 가짜 키는 조각을 이어 붙여 만든다. 소스에 키 모양의 글자가 그대로 있으면
 // 다른 비밀값 스캐너(GitHub 등)가 진짜로 오인해 경고를 낼 수 있다. 모두 임의의 글자이고 실제 키가 아니다.
@@ -28,7 +28,7 @@ describe('findSecrets: 잡아야 하는 것', () => {
     ['jwt', `Cookie: ${FAKE.jwt}`, FAKE.jwt],
     ['korean-rrn', 'id: 900101-1234567', '900101-1234567'],
     ['hardcoded-credential', 'DB_PASSWORD=hunter2hunter2', 'PASSWORD=hunter2hunter2'],
-    ['hardcoded-credential', '  "apiKey": "abcd1234efgh",', 'apiKey": "abcd1234efgh",'],
+    ['hardcoded-credential', '  "apiKey": "abcd1234efgh",', 'apiKey": "abcd1234efgh"'],
     [
       'hardcoded-fallback',
       "const jwtSecret = process.env.JWT_SECRET || 'my_jwt_secret';",
@@ -138,6 +138,77 @@ describe('findSecrets: 겹치는 결과', () => {
     const findings = findSecrets(`${FAKE.stripe} ${FAKE.aws}`);
 
     expect(findings.map((f) => f.ruleId)).toEqual(['stripe-key', 'aws-access-key']);
+  });
+});
+
+describe('findSecrets: 따옴표로 감싼 값', () => {
+  it.each([
+    'const password = "hunter2hunter2";',
+    "const apiKey = 'abcd1234efgh5678';",
+    'String password = "hunter2hunter2";',
+    'const config = { password: "hunter2hunter2", user: "a" };',
+    'client = Client(api_key="abcd1234efgh5678")',
+    'password: str = "hunter2hunter2"',
+    'password := "hunter2hunter2"',
+    "'password' => 'hunter2hunter2',",
+    'SECRET_KEY = "django-insecure-abcdefghijklmnop"',
+  ])('코드에서도 잡는다: %s', (line) => {
+    const findings = findSecrets(line, { isCode: true });
+
+    expect(findings.map((f) => f.ruleId)).toEqual(['hardcoded-credential']);
+  });
+
+  it.each([
+    'ACCESS_TOKEN_KEY = "access_token"',
+    'const API_KEY_HEADER = "x-api-key"',
+    'resetPasswordUrl = "/reset-password/confirm"',
+    'passwordType = "password"',
+    'password = "abc..."',
+    'client_secret: "{{ vault.secret }}"',
+    'password: "••••••••"',
+    'placeholder="Enter your password"',
+    'if (password === "hunter2hunter2") {',
+  ])('잡지 않는다: %s', (line) => {
+    expect(findSecrets(line, { isCode: true })).toEqual([]);
+    expect(findSecrets(line)).toEqual([]);
+  });
+});
+
+describe('findSecrets: 코드와 설정 파일의 차이', () => {
+  const unquoted = ['DB_PASSWORD=hunter2hunter2', 'password: hunter2hunter2'];
+
+  it.each(unquoted)('설정 파일에서는 따옴표 없는 값도 잡는다: %s', (line) => {
+    expect(findSecrets(line).map((f) => f.ruleId)).toEqual(['hardcoded-credential']);
+  });
+
+  it.each([...unquoted, 'self.password = password', 'password = parsed.password'])(
+    '코드에서는 따옴표 없는 값을 잡지 않는다: %s',
+    (line) => {
+      expect(findSecrets(line, { isCode: true })).toEqual([]);
+    },
+  );
+
+  it('이름과 같은 말(password = password)은 설정 파일에서도 잡지 않는다', () => {
+    expect(findSecrets('self.password = password')).toEqual([]);
+  });
+});
+
+describe('findSecrets: 너무 긴 줄과 문서', () => {
+  it('아주 긴 한 줄은 건너뛰고 오래 걸리지 않는다', () => {
+    const start = Date.now();
+
+    expect(findSecrets('password'.repeat(125_000))).toEqual([]);
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('긴 줄 다음 줄은 정상으로 검사한다', () => {
+    const findings = findSecrets(`${'a'.repeat(MAX_LINE_LENGTH + 1)}\nk = "${FAKE.aws}"`);
+
+    expect(findings.map((f) => f.line)).toEqual([1]);
+  });
+
+  it('문서가 너무 크면 검사하지 않는다', () => {
+    expect(findSecrets(`k = "${FAKE.aws}"\n${'x\n'.repeat(MAX_TEXT_LENGTH)}`)).toEqual([]);
   });
 });
 

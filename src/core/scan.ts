@@ -4,26 +4,39 @@ import type { SecretFinding } from './types';
 /** 줄 어디에든 이 글자가 있으면 그 줄은 검사하지 않는다. (주석으로 적으면 된다: // secretlens-ignore) */
 const IGNORE_MARKER = 'secretlens-ignore';
 
+/** 한 줄이 이보다 길면 건너뛴다. (압축한 코드 한 줄에서 정규식이 오래 걸리는 것을 막는다) */
+export const MAX_LINE_LENGTH = 5000;
+/** 문서가 이보다 길면 검사하지 않는다. (큰 로그, 데이터 파일을 글자 하나 칠 때마다 다시 읽지 않도록) */
+export const MAX_TEXT_LENGTH = 2_000_000;
+
 export interface ScanOptions {
   /** 끌 규칙의 id 목록 */
   disabledRules?: readonly string[];
+  /** 소스 코드 파일이면 true. 설정 파일 전용 패턴(따옴표 없는 값)을 쓰지 않는다. */
+  isCode?: boolean;
 }
 
 /** 텍스트를 줄별로 검사해서 비밀값으로 보이는 곳을 모두 돌려준다. 찾은 값 자체는 돌려주지 않는다. */
 export function findSecrets(
   text: string,
-  { disabledRules = [] }: ScanOptions = {},
+  { disabledRules = [], isCode = false }: ScanOptions = {},
 ): SecretFinding[] {
+  if (text.length > MAX_TEXT_LENGTH) return [];
+
   const findings: SecretFinding[] = [];
-  const rules = RULES.filter((rule) => !disabledRules.includes(rule.id));
+  const patterns = RULES.filter((rule) => !disabledRules.includes(rule.id)).flatMap((rule) =>
+    [rule.pattern, ...(isCode || !rule.configPattern ? [] : [rule.configPattern])].map(
+      (pattern) => ({ rule, pattern }),
+    ),
+  );
 
   text.split(/\r?\n/).forEach((lineText, line) => {
-    if (lineText.toLowerCase().includes(IGNORE_MARKER)) return;
+    if (lineText.length > MAX_LINE_LENGTH || lineText.toLowerCase().includes(IGNORE_MARKER)) return;
 
     const lineFindings: SecretFinding[] = [];
 
-    for (const rule of rules) {
-      for (const match of lineText.matchAll(rule.pattern)) {
+    for (const { rule, pattern } of patterns) {
+      for (const match of lineText.matchAll(pattern)) {
         lineFindings.push({
           ruleId: rule.id,
           message: rule.message,

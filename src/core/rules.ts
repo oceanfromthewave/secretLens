@@ -10,18 +10,29 @@ export interface Rule
     severity: Severity;
     /** 한 줄에 적용하는 정규식. 여러 번 찾을 수 있도록 반드시 g 플래그를 붙인다. */
     pattern: RegExp;
+    /**
+     * 설정 파일(.env, yaml 등)에서만 추가로 적용하는 정규식. 같은 규칙으로 취급한다.
+     * 코드에서는 따옴표 없는 값(self.password = password)이 변수 참조라서 오탐이 많아 쓰지 않는다.
+     */
+    configPattern?: RegExp;
 }
 
 // "password = ..." 줄에서 값이 진짜 비밀이 아닌 경우를 걸러낸다.
-// 코드 참조(process.env...), 템플릿(${...}, <...>), 안내용 값(your..., xxx, 여기에...), 타입 이름(string 등)
+// 코드 참조(process.env...), 템플릿(${...}, {{...}}, <...>), 경로·주소(/..., https://...), 안내용 값(your..., xxx, ..., ••••, 여기에...),
+// 타입 이름(string 등), 이름표 같은 글자뿐인 값(password = password, TOKEN_KEY = "auth_token")
 const NOT_A_REAL_VALUE = [
     '(?!',
-    '(?:process\\.|import\\.meta|os\\.environ|env\\.|\\$|<|%|your|x{3,}|\\*{3,}|changeme|example|placeholder|여기에)',
+    '(?:process\\.|import\\.meta|os\\.environ|env\\.|\\$|<|%|\\{|/|https?:|your|x{3,}|\\*{3,}|•|changeme|example|placeholder|여기에)',
     '|(?:string|number|boolean|any|undefined|null|true|false)\\b',
+    '|[a-z_-]*(?:password|passwd|secret|token|key)[a-z_-]*(?=[\'"`\\s,)]|$)',
+    '|[^\\s\'"`]*\\.\\.\\.',
     ')',
 ].join('');
 
 const CREDENTIAL_NAME = '(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)';
+
+// 이름 뒤에서 값 앞까지: 따옴표, 타입 표기(password: str), 대입 기호(=, :, :=, =>)
+const ASSIGN = '[\'"]?\\s*(?::\\s*\\w+\\s*)?(?::=|=>|[:=])\\s*';
 
 // 환경변수 이름에 SECRET, KEY, TOKEN, PASSWORD 같은 단어가 들어 있는 경우. (KEYCLOAK처럼 글자가 이어지는 이름은 제외)
 const ENV_SECRET_NAME = '\\w*(?<![A-Za-z])(?:SECRET|KEY|TOKEN|PASSWORD|PASSWD)(?![A-Za-z])\\w*';
@@ -97,8 +108,13 @@ export const RULES: readonly Rule[] = [
         id: 'hardcoded-credential',
         message: '비밀번호나 키가 코드에 직접 적혀 있는 것 같습니다.',
         severity: 'warning',
-        // 이름 + (: 또는 =) + 값 + 줄 끝. 값에 ( ) ; 가 있으면 코드(함수 호출 등)로 보고 제외한다.
+        // 이름 + (: 또는 =) + 따옴표로 감싼 값. 줄 어디에 있든 따옴표 안의 글자는 값이 맞다.
         pattern: new RegExp(
+            `${CREDENTIAL_NAME}\\w*${ASSIGN}(['"\`])${NOT_A_REAL_VALUE}[^'"\`\\s]{6,}\\1`,
+            'gi',
+        ),
+        // 설정 파일: 이름 + (: 또는 =) + 따옴표 없는 값 + 줄 끝. 값에 ( ) ; 가 있으면 코드로 보고 제외한다.
+        configPattern: new RegExp(
             `${CREDENTIAL_NAME}\\w*['"]?\\s*[:=]\\s*['"]?${NOT_A_REAL_VALUE}[^\\s'"();,]{6,}['"]?\\s*,?\\s*$`,
             'gi',
         ),
